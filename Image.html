@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Base64 Compressor</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: system-ui;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+.container {
+  max-width: 900px;
+  margin: 20px auto;
+  padding: 15px;
+}
+
+.card {
+  background: rgba(255,255,255,0.06);
+  padding: 20px;
+  border-radius: 16px;
+  backdrop-filter: blur(10px);
+}
+
+.drop {
+  border: 2px dashed #475569;
+  padding: 25px;
+  text-align: center;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.controls {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+input[type="range"] {
+  width: 150px;
+}
+
+button {
+  background: #38bdf8;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.item {
+  margin-top: 15px;
+  padding: 10px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 10px;
+}
+
+img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+textarea {
+  width: 100%;
+  height: 80px;
+  background: #020617;
+  color: #38bdf8;
+  border: none;
+  border-radius: 6px;
+  margin-top: 5px;
+}
+
+.small {
+  font-size: 12px;
+  color: #94a3b8;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <div class="card">
+    <h2>🚀 Advanced Base64 Compressor</h2>
+
+    <div class="drop" onclick="fileInput.click()" id="drop">
+      Drag & drop or click to upload (multiple supported)
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </div>
+
+    <div class="controls">
+      <label>Quality
+        <input type="range" id="quality" min="0.3" max="1" step="0.05" value="0.9">
+      </label>
+
+      <label>Target Size
+        <input type="range" id="target" min="10000" max="100000" step="1000" value="49900">
+      </label>
+
+      <label>Format
+        <select id="format">
+          <option value="image/jpeg">JPEG</option>
+          <option value="image/webp">WebP</option>
+        </select>
+      </label>
+
+      <button onclick="processAll()">Process</button>
+      <button onclick="downloadZip()">Download ZIP</button>
+    </div>
+
+    <div id="results"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script>
+let files = [];
+let outputs = [];
+
+const drop = document.getElementById("drop");
+drop.ondrop = e => {
+  e.preventDefault();
+  files = [...e.dataTransfer.files];
+};
+drop.ondragover = e => e.preventDefault();
+
+fileInput.onchange = e => files = [...e.target.files];
+
+async function processAll() {
+  const results = document.getElementById("results");
+  results.innerHTML = "";
+  outputs = [];
+
+  for (const file of files) {
+    const base64 = await processImage(file);
+    outputs.push({name: file.name, data: base64});
+    renderResult(file.name, base64);
+  }
+}
+
+function processImage(file) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => resolve(compress(img));
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function compress(img) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  let quality = parseFloat(qualityEl.value);
+  let target = parseInt(targetEl.value);
+  let format = formatEl.value;
+
+  let scale = 1;
+  let base64 = "";
+
+  for (let i = 0; i < 30; i++) {
+    canvas.width = img.width * scale;
+    canvas.height = img.height * scale;
+
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    base64 = canvas.toDataURL(format, quality);
+
+    if (base64.length <= target) break;
+
+    if (quality > 0.4) quality -= 0.05;
+    else scale -= 0.05;
+
+    if (scale <= 0.1) break;
+  }
+
+  return base64;
+}
+
+function renderResult(name, base64) {
+  const div = document.createElement("div");
+  div.className = "item";
+
+  div.innerHTML = `
+    <strong>${name}</strong><br>
+    <img src="${base64}">
+    <div class="small">Length: ${base64.length}</div>
+    <textarea readonly>${base64}</textarea>
+    <button onclick="copyText(this)">Copy</button>
+  `;
+
+  document.getElementById("results").appendChild(div);
+}
+
+function copyText(btn) {
+  const text = btn.previousElementSibling.value;
+  navigator.clipboard.writeText(text);
+  btn.innerText = "Copied!";
+}
+
+async function downloadZip() {
+  const zip = new JSZip();
+
+  outputs.forEach((o, i) => {
+    zip.file(`image_${i+1}.txt`, o.data);
+  });
+
+  const blob = await zip.generateAsync({type:"blob"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "base64_images.zip";
+  a.click();
+}
+
+const qualityEl = document.getElementById("quality");
+const targetEl = document.getElementById("target");
+const formatEl = document.getElementById("format");
+</script>
+
+</body>
+</html>
